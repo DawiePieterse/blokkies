@@ -34,7 +34,8 @@ const Scene = (() => {
   const root = new V.Group(); scene.add(root);
   const batches = new Map(), dirty = new Set(), mt = new V.Matrix4(), q0 = new V.Quaternion(), v0 = new V.Vector3(), s0 = new V.Vector3(), UP = new V.Vector3(0, 1, 0);
   const turn = [0, 1, 2, 3].map(r => new V.Quaternion().setFromAxisAngle(UP, r * Math.PI / 2));
-  const bKey = p => p.t + '|' + (COLORS[p.c].k || 'solid');
+  const bKey = p => p.t + '|' + (COLORS[p.c].k || TYPES[p.t].mat || 'solid');
+  const tint = (p, c) => { for (const m of p._b?.ms || []) if (m.userData.tint) { m.setColorAt(p._i, colorOf[c]); m.instanceColor.needsUpdate = true; } };
   const center = (p, o = v0) => { const [w, d] = sizeOf(p.t, p.r); return o.set(p.x + w / 2, p.y * PLATE, p.z + d / 2); };
   function addPiece(p) { const k = bKey(p); let b = batches.get(k); if (!b) batches.set(k, b = { t: p.t, k: k.split('|')[1], list: new Set(), cap: 0, ms: [] }); b.list.add(p); p._b = b; dirty.add(b); }
   function dropPiece(p) { p._b?.list.delete(p); dirty.add(p._b); p._b = null; }
@@ -148,5 +149,5 @@ const Scene = (() => {
     sky.position.copy(cam.position); stars.position.copy(cam.position); ren.render(scene, cam); return busy;
   }
   function snap(w, h, q = .82) { const c = document.createElement('canvas'); c.width = w; c.height = h; ren.render(scene, cam); const s = ren.domElement, k = Math.max(w / s.width, h / s.height); c.getContext('2d').drawImage(s, (w - s.width * k) / 2, (h - s.height * k) / 2, s.width * k, s.height * k); return c.toDataURL('image/jpeg', q); }
-  return { cam, scene, canvas, addPiece, dropPiece, put, pose, center, turn, flush, shade, loose, poseLoose, setLook, look, lightLamps, burst, tickBits, thumb, resize, render, pace, snap, get W() { return W; }, get H() { return H; } };
+  return { cam, scene, canvas, addPiece, dropPiece, put, pose, tint, center, turn, flush, shade, loose, poseLoose, setLook, look, lightLamps, burst, tickBits, thumb, resize, render, pace, snap, get W() { return W; }, get H() { return H; } };
 })();

@@ -93,7 +93,7 @@ function place(s, c = cur.c) {
   if (!s || !world.fits(s.t, s.x, s.y, s.z, s.r)) return Sound.no();
   if (world.pieces.size > 2500) return toast('Sjoe! Die bord is vol.');
   const add = [{ ...s, c }], m = mirror && twin(s); act(add); if (m && world.fits(m.t, m.x, m.y, m.z, m.r)) { const p = { ...m, c }; add.push(p); put(p); }
-  add.forEach(p => thud(p)); Sound.click(s.y); Arrows.show(add[0]);
+  add.forEach(p => thud(p)); Sound.click(s.y); if (s.t === 'musiek') Sound.note(c); Arrows.show(add[0]);
 }
 
 // ---------- fingers ----------
@@ -154,7 +154,7 @@ function aim(e) {
 function orbit(dx, dy) { want.th -= dx * .0065; want.ph -= dy * .005; draw(); }
 function pan(dx, dy) { const k = eye.d * .0011, s = Math.sin(eye.th), c = Math.cos(eye.th); want.x += (-dx * c - dy * s) * k; want.z += (dx * s - dy * c) * k; draw(); }
 function zoom(f, x, y) { const h = rayAt(x, y), d = clamp(want.d * f, 6, 95), k = 1 - d / want.d; if (h && k > 0) { want.x += (h.px - want.x) * k; want.z += (h.pz - want.z) * k; want.y += (Math.max(0, h.y) * PLATE - want.y) * k; } want.d = d; draw(); }
-function paint(h) { const p = h?.p; if (!p || p.c === cur.c) return; const n = { ...p, c: cur.c, _b: null }; if (gest.op) { gest.op.del.push(p); gest.op.add.push(n); take(p); put(n); changed(); } else { act([n], [p]); gest.op = past.at(-1); } Sound.paint(); anim(.2, t => S.pose(n, 0, 1 + Math.sin(t * Math.PI) * .06, 1 + Math.sin(t * Math.PI) * .06), () => S.pose(n)); }
+function paint(h) { const p = h?.p; if (!p || p.c === cur.c) return; const n = { ...p, c: cur.c, _b: null }; if (gest.op) { gest.op.del.push(p); gest.op.add.push(n); take(p); put(n); changed(); } else { act([n], [p]); gest.op = past.at(-1); } p.t === 'musiek' ? Sound.note(cur.c) : Sound.paint(); anim(.2, t => S.pose(n, 0, 1 + Math.sin(t * Math.PI) * .06, 1 + Math.sin(t * Math.PI) * .06), () => S.pose(n)); }
 function erase(p) {
   act([], [p]); Sound.pop(); const m = S.loose(p.t, p.c), a = Math.random() * 6.28; S.poseLoose(m, p); const y = m.position.y, x = m.position.x, z = m.position.z;
   anim(.55, t => { m.position.set(x + Math.cos(a) * t * 3, y + t * 7 - t * t * 5, z + Math.sin(a) * t * 3); m.rotation.x += .16; m.rotation.z += .1; m.scale.setScalar(1 - t * t); }, () => S.scene.remove(m));
@@ -163,7 +163,7 @@ addEventListener('keydown', e => { if (e.target.id === 'nm') return; Play.keys[e
 addEventListener('keyup', e => { delete Play.keys[e.key.toLowerCase()]; });
 
 // ---------- build screen ----------
-const TABS = { stene: 'Stene', plate: 'Plate', vorms: 'Vorms', dinge: 'Dinge', maats: 'Maats' }, START = { stene: 'b42', plate: 'p44', vorms: 's22', dinge: 'boom', maats: 'dassie' };
+const TABS = { stene: 'Stene', plate: 'Plate', vorms: 'Vorms', dinge: 'Dinge', maats: 'Maats', tower: 'Towerstene' }, START = { stene: 'b42', plate: 'p44', vorms: 's22', dinge: 'boom', maats: 'dassie', tower: 'waaier' };
 const TOOLS = [['bou', 'Bou', 'Tik om te bou, sleep ’n blokkie om dit te skuif'], ['skuif', 'Skuif', 'Sleep ’n blokkie om dit te skuif, tik daarop om dit te draai'], ['verf', 'Verf', 'Kies ’n kleur en vee oor die blokkies'], ['vee', 'Haal af', 'Tik op ’n blokkie om dit af te haal'], ['kyk', 'Kyk', 'Een vinger draai, twee vingers skuif die bord']];
 $('tools').innerHTML = TOOLS.map(([k, n]) => `<button class="k" data-t="${k}" aria-label="${n}"><span>${ic(k)}</span><small>${n}</small></button>`).join('');
 const SIDE = [['boem', 'Kaboem', kaboom], ['nag', 'Nag', () => { look.night = !look.night; applyLook(); mark(); changed(); }], ['idee', 'Idee', idea], ['spie', 'Spieël', () => { mirror = !mirror; mark(); toast(mirror ? 'Spieël aan: wat jy links bou, kom ook regs' : 'Spieël af'); }], ['wer', 'Wêreld', worlds], ['film', 'Film', film], ['foto', 'Foto', photo]];
@@ -186,8 +186,8 @@ const on = (id, attr, f) => $(id).addEventListener('click', e => { const b = e.t
 on('tools', 't', k => { tool = k; Arrows.hide(); Sound.tap(); ghostOff(); mark(); if (!seen[k]) { seen[k] = 1; toast(TOOLS.find(t => t[0] === k)[2]); } });
 on('side', 's', k => { Sound.tap(); ghostOff(); SIDE.find(s => s[0] === k)[2](); });
 on('cols', 'c', c => { cur.c = +c; if (tool === 'vee' || tool === 'kyk' || tool === 'skuif') tool = 'bou'; Sound.tap(); shelf(); });
-on('tabs', 'k', k => { tab = k; cur.t = START[k]; tool = 'bou'; Sound.tap(); shelf(true); });
-on('pcs', 'p', t => { cur.t = t; tool = 'bou'; Sound.tap(); mark(); });
+on('tabs', 'k', k => { tab = k; cur.t = START[k]; tool = 'bou'; Sound.tap(); shelf(true); if (k === 'tower') toast('Bou met towerstene en druk dan Speel!', 4); });
+on('pcs', 'p', t => { cur.t = t; tool = 'bou'; Sound.tap(); mark(); if (TYPES[t].tip) toast(TYPES[t].tip, 4); });
 const seen = {}; function rotate() { cur.r = (cur.r + 1) % 4; Sound.tap(); shelf(); if (g.s) ghost(null); }
 $('tnL').innerHTML = $('tnR').innerHTML = ic('turn'); $('tnL').onclick = () => Arrows.turn(-1); $('tnR').onclick = () => Arrows.turn(1); $('turn').onclick = rotate; $('undo').onclick = undo; $('redo').onclick = redo; $('play').onclick = () => { ghostOff(); save(); Play.start(); };
 $('bHome').onclick = () => { save(); home(); }; $('pHome').onclick = () => home();
@@ -254,10 +254,11 @@ function photo() {
 }
 
 // ---------- stickers ----------
-const STICK = [['s1', 'Eerste steen', 'Sit een blokkie neer', 'bou', '#e2312a'], ['s50', 'Bouer', 'Gebruik 50 blokkies', 'bou', '#f57f1f'], ['s200', 'Meesterbouer', 'Gebruik 200 blokkies', 'bou', '#7a3ea9'], ['t10', 'Hoog!', 'Bou tien stene hoog', 'tower', '#1b60ca'], ['t25', 'Wolkekrabber', 'Bou 25 stene hoog', 'tower', '#16a5a0'], ['kleur', 'Reënboog', 'Gebruik tien kleure', 'pal', '#d63f8c'], ['nag', 'Naguil', 'Sit ’n lamp aan in die nag', 'nag', '#33336b'], ['spie', 'Spieëltjie', 'Bou met die spieël', 'spie', '#2b9a45'], ['boem', 'KABOEM!', 'Blaas iets met 30 blokkies op', 'boem', '#c43a10'], ['ster', 'Stervanger', 'Vang al die sterre', 'star', '#c98f00'], ['p1', 'Planleser', 'Voltooi ’n bouplan', 'plan', '#1f8ac0'], ['p9', 'Ingenieur', 'Voltooi al die bouplanne', 'plan', '#7b4627']];
+const STICK = [['s1', 'Eerste steen', 'Sit een blokkie neer', 'bou', '#e2312a'], ['s50', 'Bouer', 'Gebruik 50 blokkies', 'bou', '#f57f1f'], ['s200', 'Meesterbouer', 'Gebruik 200 blokkies', 'bou', '#7a3ea9'], ['t10', 'Hoog!', 'Bou tien stene hoog', 'tower', '#1b60ca'], ['t25', 'Wolkekrabber', 'Bou 25 stene hoog', 'tower', '#16a5a0'], ['kleur', 'Reënboog', 'Gebruik tien kleure', 'pal', '#d63f8c'], ['nag', 'Naguil', 'Sit ’n lamp aan in die nag', 'nag', '#33336b'], ['spie', 'Spieëltjie', 'Bou met die spieël', 'spie', '#2b9a45'], ['boem', 'KABOEM!', 'Blaas iets met 30 blokkies op', 'boem', '#c43a10'], ['ster', 'Stervanger', 'Vang al die sterre', 'star', '#c98f00'], ['magie', 'Towenaar', 'Gebruik vyf soorte towerstene', 'star', '#7a3ea9'], ['p1', 'Planleser', 'Voltooi ’n bouplan', 'plan', '#1f8ac0'], ['p9', 'Ingenieur', 'Voltooi al die bouplanne', 'plan', '#7b4627']];
 function earn(id) { if (store.stickers[id]) return; store.stickers[id] = 1; write(); const s = STICK.find(s => s[0] === id); setTimeout(() => { toast('Nuwe plakker: ' + s[1], 4); Sound.win(); }, 500); }
 function checkStickers() {
   const n = world.pieces.size, s = store.stickers; if (n >= 1) earn('s1'); if (n >= 50) earn('s50'); if (n >= 200) earn('s200'); if (!s.t25) { const h = world.height(); if (h >= 30) earn('t10'); if (h >= 75) earn('t25'); }
+  if (!s.magie && new Set([...world.pieces].filter(p => TYPES[p.t].cat === 'tower').map(p => p.t)).size >= 5) earn('magie');
   if (!s.kleur && n >= 10 && new Set([...world.pieces].map(p => p.c)).size >= 10) earn('kleur'); if (!s.nag && look.night && [...world.pieces].some(p => p.t === 'lamp')) earn('nag'); if (!s.spie && mirror && n >= 10) earn('spie');
 }
 function stickSheet() { Sound.tap(); sheet(`Plakkers: ${STICK.filter(s => store.stickers[s[0]]).length} van ${STICK.length}`, `<div class="grid">${STICK.map(([id, n, d, i, c]) => `<div class="card stick ${store.stickers[id] ? '' : 'no'}" style="--c:${c}"><i>${ic(i)}</i><b>${n}</b><span>${d}</span></div>`).join('')}</div>`); }
@@ -290,6 +291,43 @@ const Plan = {
 };
 on('cands', 'o', o => Plan.choose(o, document.querySelector(`#cands [data-o="${o}"]`)));
 
+// ---------- magic bricks in play mode ----------
+const Magic = {
+  start() { this.all = [...world.pieces].filter(p => TYPES[p.t].cat === 'tower'); this.gone = new Map(); this.rest = new Map(); this.found = new Set(); this.disco = 0; this.puff = 0; this.on = this.from = null; Play.boost = 0; Play.fly = false; },
+  solid(p, yes) { for (const c of cellsOf(p.t, p.r)) { const e = world.map.get(world.key(p.x + c[0], p.y + c[1], p.z + c[2])); if (e) e.s = yes && c[3]; } },
+  stop() { for (const p of this.gone.keys()) this.solid(p, true); this.gone.clear(); this.all.forEach(p => { S.tint(p, p.c); S.pose(p); }); },
+  top: p => p.y * PLATE + TYPES[p.t].h * PLATE,
+  bounce: p => anim(.3, t => S.pose(p, 0, 1, 1 - Math.sin(t * Math.PI) * .4), () => S.pose(p)),
+  // the feet have just come down on brick p
+  step(p) {
+    const P = Play, v = P.v; if (p !== this.from) this.from = null; if (!p) return;
+    if (p.t === 'musiek') { Sound.note(p.c); this.bounce(p); }
+    if (p.t === 'turbo') { P.boost = 1.6; Sound.whoosh(); this.bounce(p); }
+    if (p.t === 'katapult') { const a = p.r * Math.PI / 2; v.set(Math.sin(a) * 13, 14, Math.cos(a) * 13); P.yaw = a; P.ground = false; P.fly = true; P.air = 1; Sound.boing(); this.bounce(p); }
+    if (p.t === 'verdwyn' && !this.gone.has(p)) this.gone.set(p, 0);
+    if (p.t === 'poort' && p !== this.from) {
+      const o = world.partner(p); if (!o) return toast('Bou nog ’n poort in dieselfde kleur');
+      if (P.hits(o.x + 1, this.top(o), o.z + 1)) return toast('Die ander poort is toegebou'); S.burst(P.p, 22, 6); P.p.set(o.x + 1, this.top(o), o.z + 1); P.y = P.p.y; v.set(0, 0, 0); this.from = o; S.burst(P.p, 22, 6); Sound.zap();
+    }
+  },
+  // a fan somewhere below: how high may we float? (null = no wind here)
+  wind() { const p = Play.p, x = Math.floor(p.x), z = Math.floor(p.z); let y = Math.floor(p.y / PLATE + .03) - 1; for (let i = 0; i < 21 && y >= 0; i++, y--) if (world.walkSolid(x, y, z)) { const b = world.at(x, y, z); return b.t === 'waaier' ? this.top(b) + 7.6 : null; } return null; },
+  tick(dt) {
+    const p = Play.p; for (const [b, t] of this.gone) {
+      const n = t + dt; this.gone.set(b, n); if (n < .65) S.pose(b, 0, 1, 1, Math.sin(n * 60) * .05);
+      else if (t < .65) { this.solid(b, false); S.pose(b, 0, 0, 0); S.burst({ x: b.x + 1, y: this.top(b), z: b.z + 1 }, 10, 4); Sound.puff(); }
+      else if (n > 3.6 && !(Math.abs(p.x - b.x - 1) < 1.5 && Math.abs(p.z - b.z - 1) < 1.5 && p.y < this.top(b) && p.y + 1.5 > b.y * PLATE)) { this.solid(b, true); this.gone.delete(b); thud(b, .3); }
+    }
+    if ((this.disco -= dt) <= 0) { this.disco = .34; this.all.forEach(b => b.t === 'disco' && S.tint(b, Math.floor(Math.random() * 10))); }
+    for (const b of this.all) {
+      const w = sizeOf(b.t, b.r), cx = b.x + w[0] / 2, cz = b.z + w[1] / 2, d = Math.hypot(cx - p.x, cz - p.z), dy = Math.abs(b.y * PLATE - p.y);
+      if (b.t === 'waaier' && d < 14 && Math.random() < dt * 5) S.burst({ x: cx + Math.random() - .5, y: this.top(b), z: cz + Math.random() - .5 }, 1, 11);
+      if (b.t === 'skatkis' && d < 1.9 && dy < 1.7 && !this.found.has(b)) { this.found.add(b); Play.got++; Play.count(); Sound.win(); S.burst({ x: cx, y: this.top(b), z: cz }, 60, 11); this.bounce(b); toast('Jy het die skat gevind!'); }
+      if (b.t === 'vuurwerk' && d < 2.6 && dy < 3 && !((this.rest.get(b) || 0) > Play.t)) { this.rest.set(b, Play.t + 4); Sound.whistle(); setTimeout(() => { if (mode !== 'play') return; Sound.bang(); S.burst({ x: cx, y: b.y * PLATE + 9, z: cz }, 85, 8); }, 600); anim(.6, t => S.pose(b, t * t * 9, 1 - t * .5, 1 - t * .5), () => { S.pose(b, 0, 0, 0); anim(1.5, () => { }, () => thud(b)); }); }
+    }
+  }
+};
+
 // ---------- play: walk through your own build ----------
 const Play = {
   keys: {}, who: 'dassie', p: new V.Vector3(), v: new V.Vector3(), yaw: 0, look: 0, tilt: .42, stick: { id: null, x: 0, y: 0 }, cam: new V.Vector3(), stars: [],
@@ -297,7 +335,7 @@ const Play = {
     this.back = { ...want }; const free = []; for (let r = 0; r < 20 && !free.length; r++) for (let x = 0; x < N; x++) for (let z = 20 + r; z < N; z++) if ([0, 1, 2, 3].every(y => !world.walkSolid(x, y, z)) && z > 28 - r) free.push([x, z]);
     if (!free.length) return toast('Maak eers plek op die bord'); free.sort((a, b) => Math.hypot(a[0] - 20, a[1] - 34) - Math.hypot(b[0] - 20, b[1] - 34)); const [sx, sz] = free[0];
     this.p.set(sx + .5, 0, sz + .5); this.v.set(0, 0, 0); this.ground = true; this.yaw = Math.PI; this.look = 0; this.tilt = .34; this.stick.id = null; this.stick.x = this.stick.y = 0; this.t = 0; this.drag = null; this.y = 0; this.got = 0; this.done = false;
-    screen('play'); this.dress(); this.cam.set(eye.x, 14, 48);
+    screen('play'); Magic.start(); this.dress(); this.cam.set(eye.x, 14, 48);
     $('who').innerHTML = ['dassie', 'pikkewyn', 'skaap', 'robot'].map(w => `<button class="k" data-w="${w}" aria-label="${w}"><canvas width="104" height="104"></canvas></button>`).join(''); [...$('who').children].forEach(b => S.thumb([[b.dataset.w, 0, 0, 0, 0, 0]], b.firstChild, .25)); this.markWho();
     // stars: on roofs and towers first, but only where the character can really get to
     const r = world.reachable(sx, sz).filter(c => Math.hypot(c[0] - sx, c[2] - sz) > 3), hi = r.filter(c => c[1] > 0).sort(() => Math.random() - .5).sort((a, b) => b[1] - a[1] + (Math.random() - .5) * 14), lo = r.filter(c => !c[1]).sort(() => Math.random() - .5), out = [];
@@ -308,7 +346,7 @@ const Play = {
   dress() { if (this.m) S.scene.remove(this.m); this.m = S.loose(this.who, 0); this.m.scale.setScalar(.6); },
   markWho() { [...$('who').children].forEach(b => b.classList.toggle('on', b.dataset.w === this.who)); },
   count() { $('starN').innerHTML = `<svg class="i" viewBox="0 0 24 24">${ICON.star}</svg>${this.got} / ${this.got + this.stars.length}`; },
-  stop() { S.scene.remove(this.m); this.m = null; this.stars.forEach(s => S.scene.remove(s)); this.stars = []; this.pals.forEach(p => S.pose(p)); S.shade(); screen('build'); setView(this.back, true); changed(); },
+  stop() { S.scene.remove(this.m); this.m = null; this.stars.forEach(s => S.scene.remove(s)); this.stars = []; anims = []; Magic.stop(); this.pals.forEach(p => S.pose(p)); S.shade(); screen('build'); setView(this.back, true); changed(); },
   down(e) { if (e.clientX < S.W * .45 && this.stick.id === null) { Object.assign(this.stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY }); const s = $('stick').style; s.left = clamp(e.clientX - 75, 6, S.W) + 'px'; s.top = clamp(e.clientY - 75, 6, S.H - 156) + 'px'; s.bottom = 'auto'; } else this.drag = e.pointerId; },
   move(e, dx, dy) { if (e.pointerId === this.stick.id) { let x = (e.clientX - this.stick.ox) / 56, y = (e.clientY - this.stick.oy) / 56; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.stick.x = x; this.stick.y = y; $('stick').firstElementChild.style.transform = `translate(${x * 46}px,${y * 46}px)`; } else if (e.pointerId === this.drag) { this.look -= dx * .007; this.tilt = clamp(this.tilt + dy * .005, .08, 1.25); this.idle = 0; } },
   up(e) { if (e.pointerId === this.stick.id) { this.stick.id = null; this.stick.x = this.stick.y = 0; $('stick').firstElementChild.style.transform = ''; $('stick').style = ''; } if (e.pointerId === this.drag) this.drag = null; },
@@ -316,15 +354,17 @@ const Play = {
   hits(x, y, z) { const a = Math.floor(y / PLATE + .03), b = Math.floor((y + 1.45) / PLATE), r = .33; for (let k = a; k <= b; k++) for (const [i, j] of [[-r, -r], [r, -r], [-r, r], [r, r]]) if (world.walkSolid(Math.floor(x + i), k, Math.floor(z + j))) return true; return false; },
   step(dt) {
     const K = this.keys, p = this.p, v = this.v, G = 24 * THEMES[look.theme].g; let sx = this.stick.x + ((K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0)), sy = this.stick.y + ((K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0)); const l = Math.min(1, Math.hypot(sx, sy)); if (K[' ']) this.want = .1;
-    const s = Math.sin(this.look), c = Math.cos(this.look), a = l > .12 ? Math.atan2(sx, sy) : 0, sp = l > .12 ? l * 7 : 0, dirx = l > .12 ? Math.sin(a) * c + Math.cos(a) * s : 0, dirz = l > .12 ? Math.cos(a) * c - Math.sin(a) * s : 0, k = 1 - Math.exp(-dt * (this.ground ? 14 : 5));
+    const s = Math.sin(this.look), c = Math.cos(this.look), a = l > .12 ? Math.atan2(sx, sy) : 0, ice = this.ground && Magic.on?.t === 'ys', sp = l > .12 ? l * (this.boost > 0 ? 16 : 7) : 0, dirx = l > .12 ? Math.sin(a) * c + Math.cos(a) * s : 0, dirz = l > .12 ? Math.cos(a) * c - Math.sin(a) * s : 0, k = 1 - Math.exp(-dt * (this.fly ? .5 : ice ? 1.1 : this.ground ? 14 : 5)); this.boost = Math.max(0, this.boost - dt);
     v.x += (dirx * sp - v.x) * k; v.z += (dirz * sp - v.z) * k; if (l > .12) { let d = Math.atan2(dirx, dirz) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 14); if (this.drag === null) { this.look += Math.sin(a) * dt * .9 * l; } }
     for (const ax of ['x', 'z']) { const n = clamp(p[ax] + v[ax] * dt, .4, N - .4), q = p.clone(); q[ax] = n; if (!this.hits(q.x, p.y, q.z)) p[ax] = n; else { let ok = false; if (this.ground) for (let u = 1; u <= 2 && !ok; u++) if (!this.hits(q.x, p.y + u * PLATE, q.z)) { p[ax] = n; p.y += u * PLATE; ok = true; } if (!ok) v[ax] = 0; } }
     this.want = Math.max(0, (this.want || 0) - dt); this.air = this.ground ? 0 : (this.air || 0) + dt; if (this.want > 0 && this.air < .1 && v.y <= 0) { v.y = 10.9; this.want = 0; this.ground = false; this.air = 1; Sound.jump(); }
-    v.y = Math.max(-24, v.y - G * dt); const ny = p.y + v.y * dt;
-    if (ny <= 0 || this.hits(p.x, ny, p.z)) { if (v.y <= 0) { let y = ny <= 0 ? 0 : (Math.floor(ny / PLATE + .03) + 1) * PLATE; p.y = Math.max(0, y); const b = world.at(Math.floor(p.x), Math.round(p.y / PLATE) - 1, Math.floor(p.z)); if (b?.t === 'spring' ) { v.y = 18; this.ground = false; this.air = 1; Sound.boing(); anim(.35, t => S.pose(b, 0, 1, 1 - Math.sin(t * Math.PI * 2) * .5), () => S.pose(b)); } else { if (!this.ground && v.y < -6) this.squash = .18; v.y = 0; this.ground = true; } } else v.y = 0; } else { p.y = ny; if (v.y < -2.500) this.ground = false; }
+    const lift = Magic.wind(); if (lift !== null) { this.ground = false; this.air = 1; this.fly = false; v.y += (clamp((lift - p.y) * 4, -3, 8) - v.y) * Math.min(1, dt * 7); } else v.y = Math.max(-24, v.y - G * dt);
+    const ny = p.y + v.y * dt;
+    if (ny <= 0 || this.hits(p.x, ny, p.z)) { if (v.y <= 0) { let y = ny <= 0 ? 0 : (Math.floor(ny / PLATE + .03) + 1) * PLATE; p.y = Math.max(0, y); const b = world.at(Math.floor(p.x), Math.round(p.y / PLATE) - 1, Math.floor(p.z)); if (b?.t === 'spring' ) { v.y = 18; this.ground = false; this.air = 1; Sound.boing(); anim(.35, t => S.pose(b, 0, 1, 1 - Math.sin(t * Math.PI * 2) * .5), () => S.pose(b)); } else { if (!this.ground && v.y < -6) this.squash = .18; v.y = 0; this.ground = true; this.fly = false; } } else v.y = 0; } else { p.y = ny; if (v.y < -2.500) this.ground = false; }
+    const on = this.ground ? world.at(Math.floor(p.x), Math.round(p.y / PLATE) - 1, Math.floor(p.z)) || null : null; if (on !== Magic.on) { Magic.on = on; Magic.step(on); }
   },
   tick(dt) {
-    this.t += dt; const n = Math.ceil(dt / .008); for (let i = 0; i < n; i++) this.step(dt / n); const p = this.p, v = this.v, m = this.m, sp = Math.hypot(v.x, v.z);
+    this.t += dt; const n = Math.ceil(dt / .008); for (let i = 0; i < n; i++) this.step(dt / n); Magic.tick(dt); const p = this.p, v = this.v, m = this.m, sp = Math.hypot(v.x, v.z);
     this.y += (p.y - this.y) * Math.min(1, dt * (this.ground ? 18 : 60)); this.walk = (this.walk || 0) + sp * dt * 2.2; this.squash = Math.max(0, (this.squash || 0) - dt); const hop = this.ground ? Math.abs(Math.sin(this.walk)) * Math.min(1, sp / 4) * .16 : 0, sq = this.squash * 1.6;
     m.position.set(p.x, this.y + hop, p.z); m.rotation.set(0, this.yaw, this.ground ? Math.sin(this.walk) * .1 * Math.min(1, sp / 4) : 0); m.scale.set(.6 * (1 + sq * .5), .6 * (1 - sq + (this.ground ? 0 : .08)), .6 * (1 + sq * .5));
     for (let i = this.stars.length - 1; i >= 0; i--) { const s = this.stars[i]; s.rotation.y = this.t * 2.5 + i; if (Math.hypot(s.position.x - p.x, s.position.y - p.y - .7, s.position.z - p.z) < 1.15) { S.scene.remove(s); this.stars.splice(i, 1); Sound.star(this.got++); S.burst(s.position, 14, 6); this.count(); if (!this.stars.length) { earn('ster'); Sound.win(); S.burst(p, 90, 13); toast('Jy het hulle almal! Tik Speel vir nuwe sterre.', 4); } } }
@@ -378,5 +418,5 @@ function frame(now) {
 }
 home(); requestAnimationFrame(frame);
 if (self === top && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').catch(() => { });
-window.__b = { world, Play, Plan, get mode() { return mode; }, eye, want, openDoc, newDoc, store, get cur() { return cur; }, S, get past() { return past; } }; // for tools/play.py
+window.__b = { world, Magic, Play, Plan, get mode() { return mode; }, eye, want, openDoc, newDoc, store, get cur() { return cur; }, S, get past() { return past; } }; // for tools/play.py
 }

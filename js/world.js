@@ -26,7 +26,21 @@ def('lamp', 'dinge', 1, 1, 7, 'lamp');
 def('vlag', 'dinge', 1, 1, 9, 'flag');
 def('blom', 'dinge', 1, 1, 3, 'flower', { walk: () => false });
 def('boom', 'dinge', 2, 2, 10, 'tree');
-def('spring', 'dinge', 2, 2, 1, 'tramp');
+// magic bricks: what they do in play mode is in game.js (Magic). tip = shown when the player picks one
+const magic = (id, w, d, h, tip, more) => def(id, 'tower', w, d, h, id === 'spring' ? 'tramp' : id, { tip, ...more });
+magic('spring', 2, 2, 1, 'Springmat: wip jou hoog op');
+magic('waaier', 2, 2, 2, 'Waaier: blaas jou op tot bo-op ’n toring');
+magic('poort', 2, 2, 1, 'Towerpoort: bou twee in dieselfde kleur en spring van een na die ander');
+magic('katapult', 2, 2, 1, 'Katapult: skiet jou in die rigting van die pyl');
+magic('turbo', 2, 2, 1, 'Turbo: hardloop blitsvinnig');
+magic('ys', 4, 4, 1, 'Ys: pasop, dis glad!');
+magic('verdwyn', 2, 2, 1, 'Verdwynsteen: hardloop oor voor dit wegval');
+magic('musiek', 2, 2, 1, 'Musieksteen: elke kleur speel ’n ander noot');
+magic('disco', 2, 2, 1, 'Discosteen: flikker in al die kleure', { mat: 'glow' });
+magic('vuurwerk', 1, 1, 6, 'Vuurwerk: stap naby en kyk op!');
+magic('skatkis', 2, 2, 4, 'Skatkis: ’n ekstra ster vir wie dit vind');
+magic('oe', 2, 1, 3, 'Oë: maak enigiets lewendig');
+magic('mond', 2, 1, 3, 'Mond: gee jou monster tande');
 def('dassie', 'maats', 2, 2, 6, 'dassie');
 def('pikkewyn', 'maats', 2, 2, 6, 'pikkewyn');
 def('skaap', 'maats', 2, 2, 5, 'skaap');
@@ -117,13 +131,16 @@ class World {
     return null;
   }
   height() { let m = 0; for (const p of this.pieces) m = Math.max(m, p.y + TYPES[p.t].h); return m; }
+  // the next gate of the same colour
+  partner(p) { const l = [...this.pieces].filter(o => o.t === 'poort' && o.c === p.c), i = l.indexOf(p); return l.length > 1 ? l[(i + 1) % l.length] : null; }
   // Every place the character can walk or jump to from (sx, sz) on the ground: used to put stars where they can be reached.
   reachable(sx, sz, jump = 5) {
     const free = (x, y, z) => { for (let i = 0; i < 4; i++) if (this.walkSolid(x, y + i, z)) return false; return true; };
     const tops = {}, stands = (x, z) => tops[x + ',' + z] ??= (() => { const o = []; for (let y = 0; y < MAXY - 5; y++) if (this.walkSolid(x, y - 1, z) && free(x, y, z)) o.push(y); return o; })();
     const seen = new Set([sx + ',0,' + sz]), q = [[sx, 0, sz]];
     for (let i = 0; i < q.length && i < 9000; i++) {
-      const [x, y, z] = q[i], j = this.at(x, y - 1, z)?.t === 'spring' ? 15 : jump;
+      const [x, y, z] = q[i], on = this.at(x, y - 1, z), j = on?.t === 'spring' ? 15 : on?.t === 'waaier' ? 18 : jump;
+      if (on?.t === 'poort') { const o = this.partner(on), k = o && [o.x, o.y + 1, o.z]; if (o && !seen.has(k + '')) { seen.add(k + ''); q.push(k); } }
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const a = x + dx, b = z + dz; if (a < 0 || b < 0 || a >= N || b >= N) continue;
         for (const ny of stands(a, b)) {

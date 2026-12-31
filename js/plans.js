@@ -77,6 +77,13 @@ const PLANS = (() => {
     [[0, 0], [10, 0], [0, 10], [10, 10]].flatMap(([x, z], k) => [...[0, 1, 2, 3, 4].map(i => p('r22', x, i * 3, z, 0, i === 3 ? 'P' : 'S')), p('c22', x, 15, z, 0, 'P'), p('vlag', x + (k % 2), 21, z, 0, 'Y')].filter(q => q[0] !== 'vlag')),
     stack(Array(5).fill(rect(4, 4, 'W')).concat([['W.W.', '...W', 'W...', '.W.W']]), 0, 4, 3), p('vlag', 5, 15, 5, 0, 'R'),
   ]);
+  const block = (x, z, a, b) => [0, 1, 2, 3, 4].map(i => i % 2 ? [p('b42', x, i * 3, z, 1, b), p('b42', x + 2, i * 3, z, 1, b)] : [p('b42', x, i * 3, z, 0, a), p('b42', x, i * 3, z + 2, 0, a)]);
+  plan('towerbaan', 'Towerbaan', 3, [
+    block(0, 2, 'P', 'K'), p('waaier', 1, 0, 6, 0, 'B'), p('ys', 0, 15, 2, 0, 'W'), // blow up to the icy tower ...
+    ['T', 'W', 'T', 'W', 'T'].map((c, i) => p('r22', 5, i * 3, 3, 0, c)), p('verdwyn', 5, 15, 3, 0, 'O'), // ... run over the brick that falls away ...
+    block(8, 2, 'B', 'T'), p('skatkis', 8, 15, 2, 0, 'R'), p('poort', 10, 15, 4, 0, 'L'), p('poort', 9, 0, 11, 0, 'L'), // ... find the treasure and take the gate down
+    [...'ROYLG'].map((c, i) => p('musiek', i * 2, 0, 15, 0, c)), p('katapult', 5, 0, 11, 3, 'R'), p('turbo', 1, 0, 11, 0, 'B'), p('vuurwerk', 12, 0, 10, 0, 'R'), p('vuurwerk', 12, 0, 13, 0, 'B'), p('disco', 11, 0, 15, 0, 'K'),
+  ]);
   return list;
 })();
 
