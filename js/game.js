@@ -303,7 +303,7 @@ const Magic = {
     const P = Play, v = P.v; if (p !== this.from) this.from = null; if (!p) return;
     if (p.t === 'musiek') { Sound.note(p.c); this.bounce(p); }
     if (p.t === 'turbo') { P.boost = 1.6; Sound.whoosh(); this.bounce(p); }
-    if (p.t === 'katapult') { const a = p.r * Math.PI / 2; v.set(Math.sin(a) * 13, 14, Math.cos(a) * 13); P.yaw = a; P.ground = false; P.fly = true; P.air = 1; Sound.boing(); this.bounce(p); }
+    if (p.t === 'katapult') { const a = p.r * Math.PI / 2; v.set(Math.sin(a) * 13, 14, Math.cos(a) * 13); P.face = a + Math.PI; P.ground = false; P.fly = true; P.air = 1; Sound.boing(); this.bounce(p); }
     if (p.t === 'verdwyn' && !this.gone.has(p)) this.gone.set(p, 0);
     if (p.t === 'poort' && p !== this.from) {
       const o = world.partner(p); if (!o) return toast('Bou nog ’n poort in dieselfde kleur');
@@ -334,8 +334,9 @@ const Play = {
   start() {
     this.back = { ...want }; const free = []; for (let r = 0; r < 20 && !free.length; r++) for (let x = 0; x < N; x++) for (let z = 20 + r; z < N; z++) if ([0, 1, 2, 3].every(y => !world.walkSolid(x, y, z)) && z > 28 - r) free.push([x, z]);
     if (!free.length) return toast('Maak eers plek op die bord'); free.sort((a, b) => Math.hypot(a[0] - 20, a[1] - 34) - Math.hypot(b[0] - 20, b[1] - 34)); const [sx, sz] = free[0];
-    this.p.set(sx + .5, 0, sz + .5); this.v.set(0, 0, 0); this.ground = true; this.yaw = Math.PI; this.look = 0; this.tilt = .34; this.stick.id = null; this.stick.x = this.stick.y = 0; this.t = 0; this.drag = null; this.y = 0; this.got = 0; this.done = false;
-    screen('play'); Magic.start(); this.dress(); this.cam.set(eye.x, 14, 48);
+    this.p.set(sx + .5, 0, sz + .5); this.v.set(0, 0, 0); this.ground = true; this.mid = { x: 20, z: 20 }; if (world.pieces.size) { this.mid.x = this.mid.z = 0; for (const p of world.pieces) { const w = sizeOf(p.t, p.r); this.mid.x += (p.x + w[0] / 2) / world.pieces.size; this.mid.z += (p.z + w[1] / 2) / world.pieces.size; } }
+    this.head = this.toward(); this.yaw = this.head + Math.PI; this.off = 0; this.face = null; this.look = this.head; this.tilt = .34; this.stick.id = null; this.stick.x = this.stick.y = 0; this.t = 0; this.drag = null; this.y = 0; this.got = 0; this.done = false;
+    screen('play'); Magic.start(); this.dress(); this.cam.set(this.p.x + Math.sin(this.head) * 16, 12, this.p.z + Math.cos(this.head) * 16);
     $('who').innerHTML = ['dassie', 'pikkewyn', 'skaap', 'robot'].map(w => `<button class="k" data-w="${w}" aria-label="${w}"><canvas width="104" height="104"></canvas></button>`).join(''); [...$('who').children].forEach(b => S.thumb([[b.dataset.w, 0, 0, 0, 0, 0]], b.firstChild, .25)); this.markWho();
     // stars: on roofs and towers first, but only where the character can really get to
     const r = world.reachable(sx, sz).filter(c => Math.hypot(c[0] - sx, c[2] - sz) > 3), hi = r.filter(c => c[1] > 0).sort(() => Math.random() - .5).sort((a, b) => b[1] - a[1] + (Math.random() - .5) * 14), lo = r.filter(c => !c[1]).sort(() => Math.random() - .5), out = [];
@@ -348,14 +349,22 @@ const Play = {
   count() { $('starN').innerHTML = `<svg class="i" viewBox="0 0 24 24">${ICON.star}</svg>${this.got} / ${this.got + this.stars.length}`; },
   stop() { S.scene.remove(this.m); this.m = null; this.stars.forEach(s => S.scene.remove(s)); this.stars = []; anims = []; Magic.stop(); this.pals.forEach(p => S.pose(p)); S.shade(); screen('build'); setView(this.back, true); changed(); },
   down(e) { if (e.clientX < S.W * .45 && this.stick.id === null) { Object.assign(this.stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY }); const s = $('stick').style; s.left = clamp(e.clientX - 75, 6, S.W) + 'px'; s.top = clamp(e.clientY - 75, 6, S.H - 156) + 'px'; s.bottom = 'auto'; } else this.drag = e.pointerId; },
-  move(e, dx, dy) { if (e.pointerId === this.stick.id) { let x = (e.clientX - this.stick.ox) / 56, y = (e.clientY - this.stick.oy) / 56; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.stick.x = x; this.stick.y = y; $('stick').firstElementChild.style.transform = `translate(${x * 46}px,${y * 46}px)`; } else if (e.pointerId === this.drag) { this.look -= dx * .007; this.tilt = clamp(this.tilt + dy * .005, .08, 1.25); this.idle = 0; } },
+  move(e, dx, dy) { if (e.pointerId === this.stick.id) { let x = (e.clientX - this.stick.ox) / 56, y = (e.clientY - this.stick.oy) / 56; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.stick.x = x; this.stick.y = y; $('stick').firstElementChild.style.transform = `translate(${x * 46}px,${y * 46}px)`; } else if (e.pointerId === this.drag) { this.off -= dx * .007; this.tilt = clamp(this.tilt + dy * .005, .08, 1.25); this.idle = 0; } },
   up(e) { if (e.pointerId === this.stick.id) { this.stick.id = null; this.stick.x = this.stick.y = 0; $('stick').firstElementChild.style.transform = ''; $('stick').style = ''; } if (e.pointerId === this.drag) this.drag = null; },
+  toward() { return Math.atan2(this.p.x - this.mid.x, this.p.z - this.mid.z); }, // camera angle that puts the build in front of the player
   jump() { this.want = .15; },
   hits(x, y, z) { const a = Math.floor(y / PLATE + .03), b = Math.floor((y + 1.45) / PLATE), r = .33; for (let k = a; k <= b; k++) for (const [i, j] of [[-r, -r], [r, -r], [-r, r], [r, r]]) if (world.walkSolid(Math.floor(x + i), k, Math.floor(z + j))) return true; return false; },
   step(dt) {
     const K = this.keys, p = this.p, v = this.v, G = 24 * THEMES[look.theme].g; let sx = this.stick.x + ((K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0)), sy = this.stick.y + ((K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0)); const l = Math.min(1, Math.hypot(sx, sy)); if (K[' ']) this.want = .1;
-    const s = Math.sin(this.look), c = Math.cos(this.look), a = l > .12 ? Math.atan2(sx, sy) : 0, ice = this.ground && Magic.on?.t === 'ys', sp = l > .12 ? l * (this.boost > 0 ? 16 : 7) : 0, dirx = l > .12 ? Math.sin(a) * c + Math.cos(a) * s : 0, dirz = l > .12 ? Math.cos(a) * c - Math.sin(a) * s : 0, k = 1 - Math.exp(-dt * (this.fly ? .5 : ice ? 1.1 : this.ground ? 14 : 5)); this.boost = Math.max(0, this.boost - dt);
-    v.x += (dirx * sp - v.x) * k; v.z += (dirz * sp - v.z) * k; if (l > .12) { let d = Math.atan2(dirx, dirz) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 14); if (this.drag === null) { this.look += Math.sin(a) * dt * .9 * l; } }
+    // The camera always hangs behind the player: left/right steers, up walks, down steps back. head = where the camera hangs, so the player looks the other way.
+    const go = l > .12, ice = this.ground && Magic.on?.t === 'ys', max = this.boost > 0 ? 16 : 7, sp = !go ? 0 : sy > .35 ? -sy * max * .55 : Math.max(-sy, Math.abs(sx) * .5) * max;
+    if (this.face !== null) { const d = Math.atan2(Math.sin(this.face - this.head), Math.cos(this.face - this.head)); this.head += clamp(d, -5.5 * dt, 5.5 * dt); if (Math.abs(d) < .05) this.face = null; }
+    else if (go) this.head -= Math.sign(sx) * Math.abs(sx) ** 1.5 * 2.7 * dt;
+    if (go && this.drag === null) this.off *= Math.exp(-dt * 3); // looked around? swing back behind the player while walking
+    const fx = -Math.sin(this.head), fz = -Math.cos(this.head), k = 1 - Math.exp(-dt * (this.fly ? .5 : ice ? 1.1 : this.ground ? 14 : 5)); this.boost = Math.max(0, this.boost - dt);
+    v.x += (fx * sp - v.x) * k; v.z += (fz * sp - v.z) * k; { const d = Math.atan2(fx, fz) - this.yaw; this.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 14); }
+    // walked up to the edge of the board: turn back to the world
+    if (sp > 0 && this.face === null && ((p.x < .45 && fx < -.35) || (p.x > N - .45 && fx > .35) || (p.z < .45 && fz < -.35) || (p.z > N - .45 && fz > .35))) this.face = this.toward();
     for (const ax of ['x', 'z']) { const n = clamp(p[ax] + v[ax] * dt, .4, N - .4), q = p.clone(); q[ax] = n; if (!this.hits(q.x, p.y, q.z)) p[ax] = n; else { let ok = false; if (this.ground) for (let u = 1; u <= 2 && !ok; u++) if (!this.hits(q.x, p.y + u * PLATE, q.z)) { p[ax] = n; p.y += u * PLATE; ok = true; } if (!ok) v[ax] = 0; } }
     this.want = Math.max(0, (this.want || 0) - dt); this.air = this.ground ? 0 : (this.air || 0) + dt; if (this.want > 0 && this.air < .1 && v.y <= 0) { v.y = 10.9; this.want = 0; this.ground = false; this.air = 1; Sound.jump(); }
     const lift = Magic.wind(); if (lift !== null) { this.ground = false; this.air = 1; this.fly = false; v.y += (clamp((lift - p.y) * 4, -3, 8) - v.y) * Math.min(1, dt * 7); } else v.y = Math.max(-24, v.y - G * dt);
@@ -364,7 +373,7 @@ const Play = {
     const on = this.ground ? world.at(Math.floor(p.x), Math.round(p.y / PLATE) - 1, Math.floor(p.z)) || null : null; if (on !== Magic.on) { Magic.on = on; Magic.step(on); }
   },
   tick(dt) {
-    this.t += dt; const n = Math.ceil(dt / .008); for (let i = 0; i < n; i++) this.step(dt / n); Magic.tick(dt); const p = this.p, v = this.v, m = this.m, sp = Math.hypot(v.x, v.z);
+    this.t += dt; const n = Math.ceil(dt / .008); for (let i = 0; i < n; i++) this.step(dt / n); Magic.tick(dt); this.look = this.head + this.off; const p = this.p, v = this.v, m = this.m, sp = Math.hypot(v.x, v.z);
     this.y += (p.y - this.y) * Math.min(1, dt * (this.ground ? 18 : 60)); this.walk = (this.walk || 0) + sp * dt * 2.2; this.squash = Math.max(0, (this.squash || 0) - dt); const hop = this.ground ? Math.abs(Math.sin(this.walk)) * Math.min(1, sp / 4) * .16 : 0, sq = this.squash * 1.6;
     m.position.set(p.x, this.y + hop, p.z); m.rotation.set(0, this.yaw, this.ground ? Math.sin(this.walk) * .1 * Math.min(1, sp / 4) : 0); m.scale.set(.6 * (1 + sq * .5), .6 * (1 - sq + (this.ground ? 0 : .08)), .6 * (1 + sq * .5));
     for (let i = this.stars.length - 1; i >= 0; i--) { const s = this.stars[i]; s.rotation.y = this.t * 2.5 + i; if (Math.hypot(s.position.x - p.x, s.position.y - p.y - .7, s.position.z - p.z) < 1.15) { S.scene.remove(s); this.stars.splice(i, 1); Sound.star(this.got++); S.burst(s.position, 14, 6); this.count(); if (!this.stars.length) { earn('ster'); Sound.win(); S.burst(p, 90, 13); toast('Jy het hulle almal! Tik Speel vir nuwe sterre.', 4); } } }
