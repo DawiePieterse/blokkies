@@ -24,4 +24,8 @@ for (const pl of P.PLANS) {
   const re = w.reachable(5, 5); ok(re.some(c => c[1] === 3) && re.some(c => c[1] === 6), 'stairs reachable');
   w.clear(); for (let i = 0; i < 4; i++) w.add({ t: 'b22', x: 20, y: i * 3, z: 20, r: 0 }); ok(!w.reachable(5, 5).some(c => c[1] === 12), 'tower not reachable');
 }
+{ // turning a placed piece: four taps bring it back, and a boxed-in piece stays put
+  const w = new W.World(); for (const t of ['b42', 'b41', 's12', 'b61']) { let p = { t, x: 10, y: 0, z: 10, r: 0 }; for (let i = 0; i < 4; i++) { p = w.turned(p); ok(p && p.r === (i + 1) % 4, 'turn ' + t); } ok(p.x === 10 && p.z === 10, t + ' drifts'); }
+  for (const z of [9, 11]) w.add({ t: 'b61', x: 9, y: 0, z, r: 0 }); const h = w.turned({ t: 'b41', x: 10, y: 0, z: 10, r: 0 }); ok(h && h.r === 2 && h.x === 10, 'boxed in');
+}
 console.log(bad ? bad + ' BROKEN' : 'all good'); process.exit(bad ? 1 : 0);

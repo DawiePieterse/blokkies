@@ -1,5 +1,5 @@
 // Blokkies plays without internet. Change VERSION with every update, so that the iPads fetch the new files.
-const VERSION = 'blokkies-v1';
+const VERSION = 'blokkies-v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'vendor/three.min.js', 'vendor/fredoka.woff2', 'js/world.js', 'js/plans.js', 'js/shapes.js', 'js/sound.js', 'js/scene.js', 'js/game.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // other games share this address, so only remove Blokkies' own old files

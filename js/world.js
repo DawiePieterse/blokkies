@@ -107,6 +107,15 @@ class World {
     while (!this.fits(t, x, y, z, r)) if (++y + h > MAXY) return null;
     return { t, x, y, z, r };
   }
+  // Turn a piece (already lifted out) on its own spot: a quarter turn, or a half turn if there is no room. null = stuck.
+  turned(p) {
+    const [w, d] = sizeOf(p.t, p.r);
+    for (const k of [1, 3, 2]) {
+      const r = (p.r + k) % 4, [a, b] = sizeOf(p.t, r), i = w - a, j = d - b;
+      for (const [x, z] of [[Math.trunc(i / 2), Math.trunc(j / 2)], [0, 0], [i, 0], [0, j], [i, j]]) if (this.fits(p.t, p.x + x, p.y, p.z + z, r)) return { t: p.t, x: p.x + x, y: p.y, z: p.z + z, r };
+    }
+    return null;
+  }
   height() { let m = 0; for (const p of this.pieces) m = Math.max(m, p.y + TYPES[p.t].h); return m; }
   // Every place the character can walk or jump to from (sx, sz) on the ground: used to put stars where they can be reached.
   reachable(sx, sz, jump = 5) {

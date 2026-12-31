@@ -103,7 +103,7 @@ cv.addEventListener('pointermove', e => {
     const [a, b] = [...pts.values()], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, l = Math.hypot(a.x - b.x, a.y - b.y), f = gest.l / Math.max(l, 1);
     if (tool === 'kyk' && mode === 'build') pan(x - gest.x, y - gest.y); else orbit(x - gest.x, y - gest.y); zoom(f, x, y); Object.assign(gest, { x, y, l });
   } else if (gest.k === 'orbit') orbit(dx, dy);
-  else if (gest.k === 'bou' || gest.k === 'skuif') aim(e);
+  else if (gest.k === 'bou' || gest.k === 'skuif' && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) >= 12) aim(e);
   else if (gest.k === 'verf') paint(rayAt(e.clientX, e.clientY));
   else if (gest.k === 'vee' && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 44) { gest.sx = e.clientX; gest.sy = e.clientY; const h = rayAt(e.clientX, e.clientY); if (h?.p) erase(h.p); }
 });
@@ -112,7 +112,7 @@ function up(e) {
   if (gest.k === 'two') { if (!pts.size) gest = null; return; }
   if (e.type === 'pointercancel') { if (gest.held) cancelHold(); }
   else if (gest.k === 'bou') { aim(e); if (g.s) place(g.s); }
-  else if (gest.k === 'skuif') { aim(e); const p = gest.held, s = g.s; if (s) { put(p); act([{ ...s, c: p.c }], [p]); const n = past.at(-1).add[0]; thud(n); Sound.click(s.y); } else { put(p); Sound.no(); changed(); } }
+  else if (gest.k === 'skuif') { const p = gest.held, tap = Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) < 12; if (!tap) aim(e); const s = tap ? world.turned(p) : g.s; if (tap && !s) toast('Hier is nie plek om te draai nie'); if (s) { put(p); act([{ ...s, c: p.c }], [p]); const n = past.at(-1).add[0]; thud(n); Sound.click(s.y); } else { put(p); Sound.no(); changed(); } }
   else if (gest.k === 'verf' && gest.op) gest.op = null;
   else if (gest.tap && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) < 12) Plan.tapped();
   gest = null; if (!isMouse(e) || tool !== 'bou') ghostOff();
@@ -139,7 +139,7 @@ addEventListener('keyup', e => { delete Play.keys[e.key.toLowerCase()]; });
 
 // ---------- build screen ----------
 const TABS = { stene: 'Stene', plate: 'Plate', vorms: 'Vorms', dinge: 'Dinge', maats: 'Maats' }, START = { stene: 'b42', plate: 'p44', vorms: 's22', dinge: 'boom', maats: 'dassie' };
-const TOOLS = [['bou', 'Bou', 'Vat ’n blokkie en tik op die bord'], ['skuif', 'Skuif', 'Sleep ’n blokkie na ’n nuwe plek'], ['verf', 'Verf', 'Kies ’n kleur en vee oor die blokkies'], ['vee', 'Haal af', 'Tik op ’n blokkie om dit af te haal'], ['kyk', 'Kyk', 'Een vinger draai, twee vingers skuif die bord']];
+const TOOLS = [['bou', 'Bou', 'Vat ’n blokkie en tik op die bord'], ['skuif', 'Skuif', 'Sleep ’n blokkie om dit te skuif, tik daarop om dit te draai'], ['verf', 'Verf', 'Kies ’n kleur en vee oor die blokkies'], ['vee', 'Haal af', 'Tik op ’n blokkie om dit af te haal'], ['kyk', 'Kyk', 'Een vinger draai, twee vingers skuif die bord']];
 $('tools').innerHTML = TOOLS.map(([k, n]) => `<button class="k" data-t="${k}" aria-label="${n}"><span>${ic(k)}</span><small>${n}</small></button>`).join('');
 const SIDE = [['boem', 'Kaboem', kaboom], ['nag', 'Nag', () => { look.night = !look.night; applyLook(); mark(); changed(); }], ['idee', 'Idee', idea], ['spie', 'Spieël', () => { mirror = !mirror; mark(); toast(mirror ? 'Spieël aan: wat jy links bou, kom ook regs' : 'Spieël af'); }], ['wer', 'Wêreld', worlds], ['film', 'Film', film], ['foto', 'Foto', photo]];
 $('side').innerHTML = SIDE.map(([k, n]) => `<button class="k" data-s="${k}"><span>${ic(k)}</span><small>${n}</small></button>`).join('');
