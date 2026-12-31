@@ -38,8 +38,8 @@ const rayAt = (x, y) => { rc.setFromCamera(v2.set(x / S.W * 2 - 1, 1 - y / S.H *
 const put = p => { world.add(p); S.addPiece(p); }, take = p => { world.remove(p); S.dropPiece(p); };
 function apply(op) { op.del.forEach(take); op.add.forEach(put); changed(); }
 function act(add, del = []) { const op = { add, del }; past.push(op); if (past.length > 200) past.shift(); future = []; apply(op); }
-function undo() { const o = past.pop(); if (!o) return Sound.no(); future.push(o); apply({ add: o.del, del: o.add }); Sound.pop(); }
-function redo() { const o = future.pop(); if (!o) return Sound.no(); past.push(o); apply(o); Sound.click(); }
+function undo() { Arrows.hide(); const o = past.pop(); if (!o) return Sound.no(); future.push(o); apply({ add: o.del, del: o.add }); Sound.pop(); }
+function redo() { Arrows.hide(); const o = future.pop(); if (!o) return Sound.no(); past.push(o); apply(o); Sound.click(); }
 let saveT; function changed() { $('undo').disabled = !past.length; $('redo').disabled = !future.length; draw(); lamps(); if (mode === 'build') { clearTimeout(saveT); saveT = setTimeout(save, 900); checkStickers(); } }
 const lamps = () => S.lightLamps(world, want.x, want.z);
 function wipe() { for (const p of [...world.pieces]) S.dropPiece(p); world.clear(); anims = []; past = []; future = []; S.shade(); }
@@ -69,12 +69,31 @@ function ghost(s, c = cur.c) {
   const k = s ? s.t + c : g.k; if (k !== g.k) { for (const m of [g.m, g.m2]) m && S.scene.remove(m); g.m = S.loose(s.t, c, true); g.m2 = S.loose(s.t, c, true); g.k = k; }
   g.s = s; g.s2 = s && mirror && mode === 'build' ? twin(s) : null; if (s) S.poseLoose(g.m, s); if (g.s2) S.poseLoose(g.m2, g.s2); g.visible(true); draw();
 }
+// ---------- turn arrows at the two ends of the block that was placed last ----------
+const Arrows = {
+  p: null, left: 0, same: ['box', 'round', 'cone', 'dome', 'lamp', 'flower', 'tree', 'tramp'],
+  show(p) { const T = TYPES[p.t]; if (T.w === T.d && this.same.includes(T.shape)) return this.hide(); this.p = p; this.left = 6; $('tnL').hidden = $('tnR').hidden = false; draw(); }, // round and square blocks look the same turned
+  hide() { this.p = null; $('tnL').hidden = $('tnR').hidden = true; },
+  turn(dir) {
+    const p = this.p; if (!p || !world.pieces.has(p)) return this.hide();
+    const m = mirror && twin(p), q = m && [...world.pieces].find(o => o !== p && o.t === m.t && o.x === m.x && o.y === m.y && o.z === m.z);
+    world.remove(p); if (q) world.remove(q); const s = world.turned(p, dir), n = s && { ...s, c: p.c }, add = n ? [n] : []; if (n && q) { world.add(n); const t = twin(n); if (t && world.fits(t.t, t.x, t.y, t.z, t.r)) add.push({ ...t, c: q.c }); world.remove(n); }
+    world.add(p); if (q) world.add(q); if (!n) { Sound.no(); return toast('Hier is nie plek om te draai nie'); }
+    act(add, q && add.length > 1 ? [p, q] : [p]); add.forEach(a => thud(a, .5)); Sound.tap(); this.show(n);
+  },
+  tick(dt) {
+    const p = this.p; if (!p) return; if ((this.left -= dt) <= 0 || !world.pieces.has(p)) return this.hide(); draw(.2);
+    const [w, d] = sizeOf(p.t, p.r), c = S.center(p).clone(), h = TYPES[p.t].h * PLATE, e = [-1, 1].map(k => { const v = c.clone(); if (w >= d) v.x += k * (w / 2 + 1.3); else v.z += k * (d / 2 + 1.3); v.y += h * .6; v.project(cam); return [(v.x + 1) / 2 * S.W, (1 - v.y) / 2 * S.H]; }).sort((a, b) => a[0] - b[0]);
+    const gap = 130 - (e[1][0] - e[0][0]); if (gap > 0) { e[0][0] -= gap / 2; e[1][0] += gap / 2; }
+    const low = S.H - $('tray').offsetHeight - 34; [$('tnL'), $('tnR')].forEach((b, i) => { b.style.transform = `translate(${clamp(e[i][0], 32, S.W - 32) - 26}px,${clamp(e[i][1], 32, low) - 26}px)`; });
+  }
+};
 const twin = s => { const w = sizeOf(s.t, s.r)[0], x = N - s.x - w; return x === s.x ? null : { ...s, x, r: s.r % 2 ? 4 - s.r : s.r }; };
 function place(s, c = cur.c) {
   if (!s || !world.fits(s.t, s.x, s.y, s.z, s.r)) return Sound.no();
   if (world.pieces.size > 2500) return toast('Sjoe! Die bord is vol.');
   const add = [{ ...s, c }], m = mirror && twin(s); act(add); if (m && world.fits(m.t, m.x, m.y, m.z, m.r)) { const p = { ...m, c }; add.push(p); put(p); }
-  add.forEach(p => thud(p)); Sound.click(s.y);
+  add.forEach(p => thud(p)); Sound.click(s.y); Arrows.show(add[0]);
 }
 
 // ---------- fingers ----------
@@ -89,8 +108,8 @@ cv.addEventListener('pointerdown', e => {
   const hit = rayAt(e.clientX, e.clientY), b = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, touch: !isMouse(e) };
   if (mode === 'plan') { gest = { k: 'orbit', tap: true, ...b }; return; }
   if (tool === 'kyk' || !hit || e.button === 2 || e.button === 1) { gest = { k: 'orbit', ...b }; return; }
-  if (tool === 'bou') { gest = { k: 'bou', ...b }; aim(e); }
-  if (tool === 'skuif') { if (!hit.p) { gest = { k: 'orbit', ...b }; return; } const p = hit.p; take(p); draw(); Sound.pop(); gest = { k: 'skuif', held: p, ...b }; ghost({ t: p.t, x: p.x, y: p.y, z: p.z, r: p.r }, p.c); }
+  if (tool === 'bou') { gest = { k: 'bou', grab: hit.p, ...b }; aim(e); }
+  if (tool === 'skuif') { if (!hit.p) { gest = { k: 'orbit', ...b }; return; } const p = hit.p; take(p); draw(); Sound.pop(); gest = { k: 'skuif', held: p, ...b }; grip(p); ghost({ t: p.t, x: p.x, y: p.y, z: p.z, r: p.r }, p.c); }
   if (tool === 'verf') { gest = { k: 'verf', ...b }; paint(hit); }
   if (tool === 'vee') { gest = { k: 'vee', ...b }; if (hit.p) erase(hit.p); }
 });
@@ -103,7 +122,11 @@ cv.addEventListener('pointermove', e => {
     const [a, b] = [...pts.values()], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, l = Math.hypot(a.x - b.x, a.y - b.y), f = gest.l / Math.max(l, 1);
     if (tool === 'kyk' && mode === 'build') pan(x - gest.x, y - gest.y); else orbit(x - gest.x, y - gest.y); zoom(f, x, y); Object.assign(gest, { x, y, l });
   } else if (gest.k === 'orbit') orbit(dx, dy);
-  else if (gest.k === 'bou' || gest.k === 'skuif' && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) >= 12) aim(e);
+  else if (gest.k === 'bou' || gest.k === 'skuif') {
+    const far = Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy);
+    if (gest.k === 'bou' && gest.grab && far >= 16) { gest.k = 'skuif'; gest.held = gest.grab; Arrows.hide(); grip(gest.held); take(gest.held); Sound.pop(); } // building, but the finger drags a placed block: pick it up
+    if (far >= 12) gest.moved = true; if (gest.k === 'bou' || gest.moved) aim(e);
+  }
   else if (gest.k === 'verf') paint(rayAt(e.clientX, e.clientY));
   else if (gest.k === 'vee' && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 44) { gest.sx = e.clientX; gest.sy = e.clientY; const h = rayAt(e.clientX, e.clientY); if (h?.p) erase(h.p); }
 });
@@ -112,7 +135,7 @@ function up(e) {
   if (gest.k === 'two') { if (!pts.size) gest = null; return; }
   if (e.type === 'pointercancel') { if (gest.held) cancelHold(); }
   else if (gest.k === 'bou') { aim(e); if (g.s) place(g.s); }
-  else if (gest.k === 'skuif') { const p = gest.held, tap = Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) < 12; if (!tap) aim(e); const s = tap ? world.turned(p) : g.s; if (tap && !s) toast('Hier is nie plek om te draai nie'); if (s) { put(p); act([{ ...s, c: p.c }], [p]); const n = past.at(-1).add[0]; thud(n); Sound.click(s.y); } else { put(p); Sound.no(); changed(); } }
+  else if (gest.k === 'skuif') { const p = gest.held, tap = !gest.moved && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) < 12; if (!tap) aim(e); const s = tap ? world.turned(p) : g.s; if (tap && !s) toast('Hier is nie plek om te draai nie'); if (s) { put(p); act([{ ...s, c: p.c }], [p]); const n = past.at(-1).add[0]; thud(n); Sound.click(s.y); Arrows.show(n); } else { put(p); Sound.no(); changed(); } }
   else if (gest.k === 'verf' && gest.op) gest.op = null;
   else if (gest.tap && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) < 12) Plan.tapped();
   gest = null; if (!isMouse(e) || tool !== 'bou') ghostOff();
@@ -122,9 +145,11 @@ cv.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'build' || 
 for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
 const ghostOff = () => { if (mode !== 'plan') ghost(null); }, cancelHold = () => { put(gest.held); gest.held = null; changed(); };
 // a dragging finger hides the brick, so the brick floats a little above it; a quick tap lands exactly where you tapped
+// remember where on the block the finger took hold, so that it doesn't jump
+function grip(p) { const v = S.center(p).clone().project(cam); gest.ox = (v.x + 1) / 2 * S.W - gest.sx; gest.oy = (1 - v.y) / 2 * S.H - gest.sy; }
 function aim(e) {
-  let y = e.clientY; if (gest?.touch) y -= Math.min(64, Math.max(0, Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) - 10));
-  const h = rayAt(e.clientX, y), held = gest?.held; ghost(world.spot(h, held ? held.t : cur.t, held ? held.r : cur.r), held ? held.c : cur.c);
+  let y = e.clientY + (gest?.oy || 0); if (gest?.touch) y -= Math.min(64, Math.max(0, Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) - 10));
+  const h = rayAt(e.clientX + (gest?.ox || 0), y), held = gest?.held; ghost(world.spot(h, held ? held.t : cur.t, held ? held.r : cur.r), held ? held.c : cur.c);
 }
 function orbit(dx, dy) { want.th -= dx * .0065; want.ph -= dy * .005; draw(); }
 function pan(dx, dy) { const k = eye.d * .0011, s = Math.sin(eye.th), c = Math.cos(eye.th); want.x += (-dx * c - dy * s) * k; want.z += (dx * s - dy * c) * k; draw(); }
@@ -139,7 +164,7 @@ addEventListener('keyup', e => { delete Play.keys[e.key.toLowerCase()]; });
 
 // ---------- build screen ----------
 const TABS = { stene: 'Stene', plate: 'Plate', vorms: 'Vorms', dinge: 'Dinge', maats: 'Maats' }, START = { stene: 'b42', plate: 'p44', vorms: 's22', dinge: 'boom', maats: 'dassie' };
-const TOOLS = [['bou', 'Bou', 'Vat ’n blokkie en tik op die bord'], ['skuif', 'Skuif', 'Sleep ’n blokkie om dit te skuif, tik daarop om dit te draai'], ['verf', 'Verf', 'Kies ’n kleur en vee oor die blokkies'], ['vee', 'Haal af', 'Tik op ’n blokkie om dit af te haal'], ['kyk', 'Kyk', 'Een vinger draai, twee vingers skuif die bord']];
+const TOOLS = [['bou', 'Bou', 'Tik om te bou, sleep ’n blokkie om dit te skuif'], ['skuif', 'Skuif', 'Sleep ’n blokkie om dit te skuif, tik daarop om dit te draai'], ['verf', 'Verf', 'Kies ’n kleur en vee oor die blokkies'], ['vee', 'Haal af', 'Tik op ’n blokkie om dit af te haal'], ['kyk', 'Kyk', 'Een vinger draai, twee vingers skuif die bord']];
 $('tools').innerHTML = TOOLS.map(([k, n]) => `<button class="k" data-t="${k}" aria-label="${n}"><span>${ic(k)}</span><small>${n}</small></button>`).join('');
 const SIDE = [['boem', 'Kaboem', kaboom], ['nag', 'Nag', () => { look.night = !look.night; applyLook(); mark(); changed(); }], ['idee', 'Idee', idea], ['spie', 'Spieël', () => { mirror = !mirror; mark(); toast(mirror ? 'Spieël aan: wat jy links bou, kom ook regs' : 'Spieël af'); }], ['wer', 'Wêreld', worlds], ['film', 'Film', film], ['foto', 'Foto', photo]];
 $('side').innerHTML = SIDE.map(([k, n]) => `<button class="k" data-s="${k}"><span>${ic(k)}</span><small>${n}</small></button>`).join('');
@@ -158,18 +183,18 @@ function shelf(redraw) {
   document.querySelectorAll('#pcs canvas').forEach((c, i) => S.thumb([[list[i].id, 0, 0, 0, cur.r, cur.c]], c)); mark();
 }
 const on = (id, attr, f) => $(id).addEventListener('click', e => { const b = e.target.closest(`[data-${attr}]`); if (b) f(b.dataset[attr]); });
-on('tools', 't', k => { tool = k; Sound.tap(); ghostOff(); mark(); if (!seen[k]) { seen[k] = 1; toast(TOOLS.find(t => t[0] === k)[2]); } });
+on('tools', 't', k => { tool = k; Arrows.hide(); Sound.tap(); ghostOff(); mark(); if (!seen[k]) { seen[k] = 1; toast(TOOLS.find(t => t[0] === k)[2]); } });
 on('side', 's', k => { Sound.tap(); ghostOff(); SIDE.find(s => s[0] === k)[2](); });
 on('cols', 'c', c => { cur.c = +c; if (tool === 'vee' || tool === 'kyk' || tool === 'skuif') tool = 'bou'; Sound.tap(); shelf(); });
 on('tabs', 'k', k => { tab = k; cur.t = START[k]; tool = 'bou'; Sound.tap(); shelf(true); });
 on('pcs', 'p', t => { cur.t = t; tool = 'bou'; Sound.tap(); mark(); });
 const seen = {}; function rotate() { cur.r = (cur.r + 1) % 4; Sound.tap(); shelf(); if (g.s) ghost(null); }
-$('turn').onclick = rotate; $('undo').onclick = undo; $('redo').onclick = redo; $('play').onclick = () => { ghostOff(); save(); Play.start(); };
+$('tnL').innerHTML = $('tnR').innerHTML = ic('turn'); $('tnL').onclick = () => Arrows.turn(-1); $('tnR').onclick = () => Arrows.turn(1); $('turn').onclick = rotate; $('undo').onclick = undo; $('redo').onclick = redo; $('play').onclick = () => { ghostOff(); save(); Play.start(); };
 $('bHome').onclick = () => { save(); home(); }; $('pHome').onclick = () => home();
 function applyLook(now) { S.setLook(look.theme, look.night, now); lamps(); draw(1.2); }
 
 function screen(m) {
-  mode = m; $('home').hidden = m !== 'home'; $('build').hidden = m !== 'build'; $('planUi').hidden = m !== 'plan'; $('playUi').hidden = m !== 'play'; $('mid').innerHTML = ''; pts.clear(); gest = null;
+  mode = m; Arrows.hide(); $('home').hidden = m !== 'home'; $('build').hidden = m !== 'build'; $('planUi').hidden = m !== 'plan'; $('playUi').hidden = m !== 'play'; $('mid').innerHTML = ''; pts.clear(); gest = null;
   fit(); draw(1);
 }
 function fit() { S.resize(mode === 'build' ? $('tray').offsetHeight : mode === 'plan' ? 150 : mode === 'home' ? 60 : 0); if (mode === 'home') homeView(); draw(); }
@@ -177,7 +202,7 @@ addEventListener('resize', fit);
 function openDoc(d) {
   wipe(); doc = d; look = { theme: d.theme, night: d.night }; applyLook(true); unpack(d.parts).forEach(put); mirror = false; tool = 'bou'; screen('build'); shelf(!$('pcs').children.length); changed(); clearTimeout(saveT);
   const h = world.height() * PLATE; setView({ x: 20, y: 1.5 + h * .22, z: 20, th: .5, ph: 1.02, d: (innerWidth < innerHeight ? 62 : 44) + h * .9 }, true); eye.d += 14;
-  if (!store.hint) { store.hint = 1; write(); toast('Tik op die bord om te bou. Twee vingers draai en zoem.', 5); }
+  if (!store.hint) { store.hint = 1; write(); toast('Tik om te bou. Sleep ’n blokkie om dit te skuif. Twee vingers draai die bord.', 6); }
 }
 const newDoc = (parts = [], theme = pick(['veld', 'strand']), name) => ({ id: Date.now().toString(36), name: name || pick(NAMES), theme, night: false, parts, ts: Date.now() });
 
@@ -347,7 +372,7 @@ function frame(now) {
   if (mode === 'play') hot = .2; if (mode === 'home') { want.th = .04 + Math.sin(now / 5200) * .16; hot = .2; } if (mode === 'plan') { if (Plan.spin && !Plan.pl.stop && Plan.i >= Plan.parts.length) want.th += dt * .5; else if (g.m && g.s) g.m.children.forEach(c => { c.material.opacity = .5 + Math.sin(now / 170) * .28; }); hot = .2; }
   if (hot <= 0) return; hot -= dt; S.pace(raw); S.flush();
   for (let i = 0, l = anims.slice(); i < l.length; i++) { const a = l[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.f(k); if (k >= 1) { const j = anims.indexOf(a); if (j >= 0) anims.splice(j, 1); a.end?.(); } } if (anims.length) draw(.2);
-  if (sim) simTick(dt); if (S.tickBits(dt)) draw(.2); if (mode === 'play') Play.tick(dt); else if (moveCam(dt)) draw(.1);
+  if (sim) simTick(dt); if (S.tickBits(dt)) draw(.2); if (mode === 'play') Play.tick(dt); else { if (moveCam(dt)) draw(.1); Arrows.tick(dt); }
   if (sim?.shake > 0) { sim.shake -= dt * 1.6; cam.position.x += (Math.random() - .5) * sim.shake; cam.position.y += (Math.random() - .5) * sim.shake; }
   if (S.render(dt)) draw(.1);
 }

@@ -108,9 +108,9 @@ class World {
     return { t, x, y, z, r };
   }
   // Turn a piece (already lifted out) on its own spot: a quarter turn, or a half turn if there is no room. null = stuck.
-  turned(p) {
+  turned(p, dir = 1) {
     const [w, d] = sizeOf(p.t, p.r);
-    for (const k of [1, 3, 2]) {
+    for (const k of dir > 0 ? [1, 3, 2] : [3, 1, 2]) {
       const r = (p.r + k) % 4, [a, b] = sizeOf(p.t, r), i = w - a, j = d - b;
       for (const [x, z] of [[Math.trunc(i / 2), Math.trunc(j / 2)], [0, 0], [i, 0], [0, j], [i, j]]) if (this.fits(p.t, p.x + x, p.y, p.z + z, r)) return { t: p.t, x: p.x + x, y: p.y, z: p.z + z, r };
     }

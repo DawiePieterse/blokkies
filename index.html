@@ -59,6 +59,7 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #side{top:calc(92px + var(--t));right:calc(12px + var(--r));bottom:calc(196px + var(--b));display:flex;flex-direction:column;gap:9px;overflow-y:auto;scrollbar-width:none;padding-bottom:8px;pointer-events:auto}
 #side .k{width:66px;min-height:58px;flex:none}
 #tray{left:0;right:0;bottom:0;background:var(--paper);box-shadow:0 -4px 0 #dccfd8;padding:9px calc(12px + var(--r)) calc(9px + var(--b)) calc(12px + var(--l));pointer-events:auto;display:grid;gap:8px}
+.tn{position:fixed;left:0;top:0;width:52px;height:52px;border-radius:50%;background:#fffdf870;box-shadow:inset 0 0 0 3px #fffdf8d9;color:#33203dd9;display:grid;place-items:center;pointer-events:auto}.tn:active{background:var(--sun)}#tnL svg{transform:scaleX(-1)}
 #cols,#pcs,#tabs{display:flex;scrollbar-width:none;overflow-x:auto;touch-action:pan-x}
 #cols::-webkit-scrollbar,#pcs::-webkit-scrollbar,#side::-webkit-scrollbar{display:none}
 #cols{gap:5px;justify-content:safe center;padding:4px 2px}
@@ -78,6 +79,7 @@ svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 @media(max-width:760px){#tools{top:calc(80px + var(--t));left:calc(12px + var(--l));transform:none;flex-direction:column}#side{top:calc(80px + var(--t))}#shelf{grid-template-columns:minmax(0,1fr) auto}#tabs{grid-column:1/-1;grid-template-columns:repeat(5,auto);justify-content:start}#tools .k,#side .k{width:58px}#cols{justify-content:start}#side{bottom:calc(222px + var(--b))}}
 </style>
 <div id="build">
+  <button id="tnL" class="tn" aria-label="Draai links" hidden></button><button id="tnR" class="tn" aria-label="Draai regs" hidden></button>
   <div id="topL" class="ui"><button id="bHome" class="k" aria-label="Tuis"></button><button id="undo" class="k" aria-label="Maak ongedaan"></button><button id="redo" class="k" aria-label="Doen weer"></button></div>
   <div id="tools" class="ui"></div>
   <div id="topR" class="ui"><button id="play" class="big red"></button></div>
